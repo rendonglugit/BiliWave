@@ -34,6 +34,14 @@ jobs:
             echo "BILIWAVE_KEYSTORE_PATH=$RUNNER_TEMP/biliwave-release.jks" >> "$GITHUB_ENV"
           fi
 
+      - name: Decode Firebase google-services.json (optional)
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > androidApp/google-services.json
+          fi
+
       - name: Run unit tests & build APKs
         env:
           BILIWAVE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
