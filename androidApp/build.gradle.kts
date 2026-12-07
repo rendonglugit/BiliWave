@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
@@ -18,12 +20,26 @@ android {
 
     signingConfigs {
         val keystorePath = System.getenv("BILIWAVE_KEYSTORE_PATH")
+        val propsFile = rootProject.file("keystore.properties")
         if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)
                 storePassword = System.getenv("BILIWAVE_KEYSTORE_PASSWORD") ?: ""
                 keyAlias = System.getenv("BILIWAVE_KEY_ALIAS") ?: ""
                 keyPassword = System.getenv("BILIWAVE_KEY_PASSWORD") ?: ""
+            }
+        } else if (propsFile.exists()) {
+            val props = Properties().apply {
+                propsFile.inputStream().use { load(it) }
+            }
+            val localStore = file(props.getProperty("storeFile", ""))
+            if (localStore.exists()) {
+                create("release") {
+                    storeFile = localStore
+                    storePassword = props.getProperty("storePassword", "")
+                    keyAlias = props.getProperty("keyAlias", "")
+                    keyPassword = props.getProperty("keyPassword", "")
+                }
             }
         }
     }

@@ -5,6 +5,9 @@ build/
 */*/build/
 captures/
 local.properties
+keystore.properties
+*.jks
+*.keystore
 *.hprof
 
 # IDE
