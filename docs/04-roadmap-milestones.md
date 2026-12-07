@@ -44,3 +44,11 @@
 - [x] iOS `CoreImage` 二维码生成 + `AVPlayer` 音量/完播 + `:composeApp:compileKotlinIosSimulatorArm64` 编译通过
 - [x] Desktop 底栏音量滑块与右侧可折叠队列/歌词侧栏（`:composeApp:desktopJar` 编译通过）
 - [ ] 自定义 10 段 EQ 音效 & GitHub / WebDAV 元数据同步
+
+## Phase 2.5：架构重构、稳定性与发布优化（进行中 🚧）
+- [x] 开启 Android Release R8 混淆与资源压缩（`isMinifyEnabled = true`、`isShrinkResources = true` + ProGuard 规则）
+- [x] 架构与状态管理重构：拆分 `BiliWaveAppState` 单体状态、修复切歌/字幕/SponsorBlock 并发竞态、优化 `App.kt` 重组与播放器生命周期
+- [x] 播放器内核修复：修复 Android `RepeatMode.ALL` 单曲循环冲突、提升 `MediaSessionService` 持有者健壮性、补齐 iOS/Desktop CDN 备用节点回退
+- [x] 数据与网络优化：Room KMP 开启 `exportSchema` 与迁移保护、降低高频写库开销、全局共享 `HttpClient`
+- [x] 下一首音频流预解析：曲尾 20 秒内内存预解析下一首 DASH 纯音频流，降低切歌等待
+- [ ] 核心状态机与数据库 `commonTest` 单元测试补齐

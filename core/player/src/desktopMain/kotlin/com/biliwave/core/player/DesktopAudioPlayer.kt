@@ -56,8 +56,11 @@ class DesktopAudioPlayer : AudioPlayer {
     private var vlcReader: BufferedReader? = null
     private var localProxy: LocalAudioProxy? = null
     private var positionJob: Job? = null
+    private val pendingBackupUrls = ArrayDeque<String>()
 
     override suspend fun play(track: BiliAudioTrack, stream: BiliAudioStream, startPositionMs: Long) {
+        pendingBackupUrls.clear()
+        pendingBackupUrls.addAll(stream.backupUrls)
         _state.value = _state.value.copy(
             currentTrack = track,
             isPlaying = true,
@@ -78,36 +81,39 @@ class DesktopAudioPlayer : AudioPlayer {
                 return@withContext
             }
 
-            val startSec = (startPositionMs / 1000.0).coerceAtLeast(0.0)
-            when (activeBackend) {
-                Backend.MPV -> {
-                    sendMpvIpc("""{"command":["loadfile","${escapeJson(stream.url)}","replace",0,{"start":"$startSec"}]}""")
-                    sendMpvIpc("""{"command":["set_property","pause",false]}""")
-                    sendMpvIpc("""{"command":["set_property","speed",${_state.value.playbackSpeed}]}""")
-                    sendMpvIpc("""{"command":["set_property","volume",${(_state.value.volume * 100f).toInt()}]}""")
-                }
-                Backend.VLC -> {
-                    val targetUrl = if (stream.url.startsWith("http", ignoreCase = true)) {
-                        val proxy = ensureLocalProxy()
-                        proxy.targetUrl = stream.url
-                        proxy.nextProxyUrl()
-                    } else {
-                        stream.url
-                    }
-                    sendVlcCommand("clear")
-                    sendVlcCommand("add $targetUrl")
-                    if (startSec >= 1.0) {
-                        delay(300L)
-                        sendVlcCommand("seek ${startSec.toInt()}")
-                    }
-                    sendVlcCommand("volume ${(_state.value.volume * 256f).toInt().coerceIn(0, 256)}")
-                    sendVlcCommand("rate ${_state.value.playbackSpeed}")
-                }
-                Backend.NONE -> Unit
-            }
-
+            loadUrlIntoBackend(stream.url, startPositionMs)
             _state.value = _state.value.copy(isBuffering = false)
             startPositionTicker()
+        }
+    }
+
+    private suspend fun loadUrlIntoBackend(url: String, startPositionMs: Long) {
+        val startSec = (startPositionMs / 1000.0).coerceAtLeast(0.0)
+        when (activeBackend) {
+            Backend.MPV -> {
+                sendMpvIpc("""{"command":["loadfile","${escapeJson(url)}","replace",0,{"start":"$startSec"}]}""")
+                sendMpvIpc("""{"command":["set_property","pause",false]}""")
+                sendMpvIpc("""{"command":["set_property","speed",${_state.value.playbackSpeed}]}""")
+                sendMpvIpc("""{"command":["set_property","volume",${(_state.value.volume * 100f).toInt()}]}""")
+            }
+            Backend.VLC -> {
+                val targetUrl = if (url.startsWith("http", ignoreCase = true)) {
+                    val proxy = ensureLocalProxy()
+                    proxy.targetUrl = url
+                    proxy.nextProxyUrl()
+                } else {
+                    url
+                }
+                sendVlcCommand("clear")
+                sendVlcCommand("add $targetUrl")
+                if (startSec >= 1.0) {
+                    delay(300L)
+                    sendVlcCommand("seek ${startSec.toInt()}")
+                }
+                sendVlcCommand("volume ${(_state.value.volume * 256f).toInt().coerceIn(0, 256)}")
+                sendVlcCommand("rate ${_state.value.playbackSpeed}")
+            }
+            Backend.NONE -> Unit
         }
     }
 
@@ -163,11 +169,11 @@ class DesktopAudioPlayer : AudioPlayer {
 
     override fun setRepeatMode(mode: RepeatMode) {
         _state.value = _state.value.copy(repeatMode = mode)
-        val loopFile = if (mode == RepeatMode.ONE) "inf" else "no"
+        // 统一由上层 PlaybackController 在 trackCompleted 时调度，保持各端行为一致
         scope.launch {
             when (activeBackend) {
-                Backend.MPV -> sendMpvIpc("""{"command":["set_property","loop-file","$loopFile"]}""")
-                Backend.VLC -> sendVlcCommand(if (mode == RepeatMode.ONE) "repeat on" else "repeat off")
+                Backend.MPV -> sendMpvIpc("""{"command":["set_property","loop-file","no"]}""")
+                Backend.VLC -> sendVlcCommand("repeat off")
                 Backend.NONE -> Unit
             }
         }
@@ -326,9 +332,15 @@ class DesktopAudioPlayer : AudioPlayer {
                         }
                         val eofResp = sendMpvIpc("""{"command":["get_property","eof-reached"]}""")
                         if (eofResp?.contains("true") == true) {
-                            _state.value = _state.value.copy(isPlaying = false)
-                            _trackCompleted.tryEmit(Unit)
-                            break
+                            val earlyFailure = _state.value.positionMs < 1500L && _state.value.durationMs > 5000L
+                            val backup = if (earlyFailure) pendingBackupUrls.removeFirstOrNull() else null
+                            if (backup != null) {
+                                loadUrlIntoBackend(backup, _state.value.positionMs)
+                            } else {
+                                _state.value = _state.value.copy(isPlaying = false)
+                                _trackCompleted.tryEmit(Unit)
+                                break
+                            }
                         }
                     }
                     Backend.VLC -> {

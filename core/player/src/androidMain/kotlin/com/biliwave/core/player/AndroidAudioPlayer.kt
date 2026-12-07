@@ -194,11 +194,9 @@ class AndroidAudioPlayer(
 
     override fun setRepeatMode(mode: RepeatMode) {
         scope.launch {
-            exoPlayer.repeatMode = when (mode) {
-                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
-                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
-                RepeatMode.OFF, RepeatMode.PAUSE_AFTER_CURRENT -> Player.REPEAT_MODE_OFF
-            }
+            // 队列与单曲循环均由上层 PlaybackController 统一在 trackCompleted 时调度，
+            // ExoPlayer 内部固定保持 REPEAT_MODE_OFF，避免单曲 MediaItem 在 REPEAT_MODE_ALL 下死循环。
+            exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
             _state.value = _state.value.copy(repeatMode = mode)
         }
     }
@@ -212,12 +210,11 @@ class AndroidAudioPlayer(
     }
 
     override fun release() {
-        stopPositionTicker()
-        exoPlayer.release()
-        if (BiliWaveMediaSessionHolder.player === exoPlayer) {
-            BiliWaveMediaSessionHolder.player = null
+        // Android 端播放器由 BiliWaveMediaSessionHolder 与 BiliWavePlaybackService 跨 Activity 生命周期持有，
+        // 避免 Activity 旋转/重建时意外销毁正在后台播放的 ExoPlayer 实例。
+        if (!_state.value.isPlaying) {
+            stopPositionTicker()
         }
-        scope.cancel()
     }
 
     private fun startPositionTicker() {

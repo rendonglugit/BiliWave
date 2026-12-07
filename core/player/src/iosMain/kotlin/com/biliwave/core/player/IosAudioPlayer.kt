@@ -24,6 +24,8 @@ import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.setActive
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemStatusFailed
+import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
@@ -60,6 +62,7 @@ class IosAudioPlayer : AudioPlayer {
 
     private val avPlayer = AVPlayer()
     private var positionJob: Job? = null
+    private val pendingBackupUrls = ArrayDeque<String>()
 
     init {
         configureAudioSession()
@@ -67,10 +70,25 @@ class IosAudioPlayer : AudioPlayer {
     }
 
     override suspend fun play(track: BiliAudioTrack, stream: BiliAudioStream, startPositionMs: Long) {
-        val nsUrl = if (stream.url.startsWith("http", ignoreCase = true)) {
-            NSURL.URLWithString(stream.url)
+        pendingBackupUrls.clear()
+        pendingBackupUrls.addAll(stream.backupUrls)
+        _state.value = _state.value.copy(
+            currentTrack = track,
+            isPlaying = true,
+            isBuffering = true,
+            positionMs = startPositionMs,
+            durationMs = track.durationMs,
+            activeQualityLabel = "${stream.bitrateKbps}K",
+            errorMessage = null,
+        )
+        prepareAndPlayUrl(track, stream.url, startPositionMs)
+    }
+
+    private fun prepareAndPlayUrl(track: BiliAudioTrack, url: String, startPositionMs: Long) {
+        val nsUrl = if (url.startsWith("http", ignoreCase = true)) {
+            NSURL.URLWithString(url)
         } else {
-            NSURL.fileURLWithPath(stream.url)
+            NSURL.fileURLWithPath(url)
         } ?: return
         val headers = mapOf<Any?, Any?>(
             "Referer" to BILI_REFERER,
@@ -81,15 +99,6 @@ class IosAudioPlayer : AudioPlayer {
         )
         val asset = AVURLAsset.URLAssetWithURL(nsUrl, options = options)
         val item = AVPlayerItem.playerItemWithAsset(asset)
-
-        _state.value = _state.value.copy(
-            currentTrack = track,
-            isPlaying = true,
-            isBuffering = false,
-            positionMs = startPositionMs,
-            durationMs = track.durationMs,
-            activeQualityLabel = "${stream.bitrateKbps}K",
-        )
 
         avPlayer.replaceCurrentItemWithPlayerItem(item)
         if (startPositionMs > 0L) {
@@ -187,16 +196,33 @@ class IosAudioPlayer : AudioPlayer {
         if (positionJob?.isActive == true) return
         positionJob = scope.launch {
             while (isActive && _state.value.isPlaying) {
+                val item = avPlayer.currentItem
+                if (item?.status == AVPlayerItemStatusFailed) {
+                    val backup = pendingBackupUrls.removeFirstOrNull()
+                    val current = _state.value.currentTrack
+                    if (backup != null && current != null) {
+                        prepareAndPlayUrl(current, backup, _state.value.positionMs)
+                        return@launch
+                    }
+                    _state.value = _state.value.copy(
+                        isPlaying = false,
+                        isBuffering = false,
+                        errorMessage = "播放失败: ${item.error?.localizedDescription ?: "未知错误"}",
+                    )
+                    break
+                }
+                val isReady = item?.status == AVPlayerItemStatusReadyToPlay
                 val sec = CMTimeGetSeconds(avPlayer.currentTime())
-                val durSec = avPlayer.currentItem?.duration?.let { CMTimeGetSeconds(it) } ?: Double.NaN
+                val durSec = item?.duration?.let { CMTimeGetSeconds(it) } ?: Double.NaN
                 val posMs = if (!sec.isNaN() && sec >= 0.0) (sec * 1000.0).toLong() else _state.value.positionMs
                 val durMs = if (!durSec.isNaN() && durSec > 0.0) (durSec * 1000.0).toLong() else _state.value.durationMs
                 _state.value = _state.value.copy(
                     positionMs = posMs,
                     durationMs = durMs,
-                    isPlaying = avPlayer.rate > 0f,
+                    isBuffering = !isReady,
+                    isPlaying = avPlayer.rate > 0f || !isReady,
                 )
-                if (avPlayer.rate == 0f && durMs > 0L && posMs >= durMs - 400L) {
+                if (isReady && avPlayer.rate == 0f && durMs > 0L && posMs >= durMs - 400L) {
                     _trackCompleted.tryEmit(Unit)
                     break
                 }

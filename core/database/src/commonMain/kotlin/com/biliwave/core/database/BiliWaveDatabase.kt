@@ -221,7 +221,7 @@ interface BiliWaveDao {
         SavedQueueTrackEntity::class,
     ],
     version = 6,
-    exportSchema = false,
+    exportSchema = true,
 )
 @ConstructedBy(BiliWaveDatabaseConstructor::class)
 abstract class BiliWaveDatabase : RoomDatabase() {
@@ -238,7 +238,6 @@ expect fun createDatabaseBuilder(): RoomDatabase.Builder<BiliWaveDatabase>
 fun buildBiliWaveDatabase(): BiliWaveDatabase {
     return createDatabaseBuilder()
         .setDriver(BundledSQLiteDriver())
-        .fallbackToDestructiveMigration(dropAllTables = true)
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
 }
