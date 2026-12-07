@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -54,7 +53,7 @@ fun App(externalState: BiliWaveAppState? = null) {
     }
 
     val platformContext = LocalPlatformContext.current
-    LaunchedEffect(appState) {
+    remember(appState) {
         SingletonImageLoader.setSafe {
             ImageLoader.Builder(platformContext)
                 .components {
@@ -62,6 +61,7 @@ fun App(externalState: BiliWaveAppState? = null) {
                 }
                 .build()
         }
+        true
     }
 
     BiliWaveTheme {
