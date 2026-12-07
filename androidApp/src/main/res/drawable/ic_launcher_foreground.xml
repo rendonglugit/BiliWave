@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Left Antenna -->
+    <path
+        android:pathData="M352,214 L436,294"
+        android:strokeWidth="28"
+        android:strokeColor="#FB7299"
+        android:strokeLineCap="round" />
+    <!-- Right Antenna -->
+    <path
+        android:pathData="M672,214 L588,294"
+        android:strokeWidth="28"
+        android:strokeColor="#00AEEC"
+        android:strokeLineCap="round" />
+    <!-- Acoustic Rounded Frame -->
+    <path
+        android:fillColor="#16161E"
+        android:pathData="M336,294 L688,294 A124,124 0 0 1 812,418 L812,646 A124,124 0 0 1 688,770 L336,770 A124,124 0 0 1 212,646 L212,418 A124,124 0 0 1 336,294 Z"
+        android:strokeWidth="24"
+        android:strokeColor="#FB7299" />
+    <!-- 5-Bar Audio Waveform -->
+    <path
+        android:fillColor="#FB7299"
+        android:pathData="M334,472 L334,472 A22,22 0 0 1 356,494 L356,570 A22,22 0 0 1 334,592 L334,592 A22,22 0 0 1 312,570 L312,494 A22,22 0 0 1 334,472 Z" />
+    <path
+        android:fillColor="#FB7299"
+        android:pathData="M422,402 L422,402 A22,22 0 0 1 444,424 L444,640 A22,22 0 0 1 422,662 L422,662 A22,22 0 0 1 400,640 L400,424 A22,22 0 0 1 422,402 Z" />
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M512,452 L512,452 A22,22 0 0 1 534,474 L534,590 A22,22 0 0 1 512,612 L512,612 A22,22 0 0 1 490,590 L490,474 A22,22 0 0 1 512,452 Z" />
+    <path
+        android:fillColor="#FB7299"
+        android:pathData="M602,402 L602,402 A22,22 0 0 1 624,424 L624,640 A22,22 0 0 1 602,662 L602,662 A22,22 0 0 1 580,640 L580,424 A22,22 0 0 1 602,402 Z" />
+    <path
+        android:fillColor="#00AEEC"
+        android:pathData="M690,472 L690,472 A22,22 0 0 1 712,494 L712,570 A22,22 0 0 1 690,592 L690,592 A22,22 0 0 1 668,570 L668,494 A22,22 0 0 1 690,472 Z" />
+</vector>

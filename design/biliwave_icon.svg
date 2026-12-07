@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <!-- Studio dark squircle background -->
+    <linearGradient id="bgGrad" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1A22"/>
+      <stop offset="55%" stop-color="#0E0E13"/>
+      <stop offset="100%" stop-color="#070709"/>
+    </linearGradient>
+
+    <!-- Subtle inner border highlight -->
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#FB7299" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#00AEEC" stop-opacity="0.12"/>
+    </linearGradient>
+
+    <!-- Ambient pink/cyan studio glow -->
+    <radialGradient id="pinkGlow" cx="50%" cy="54%" r="42%">
+      <stop offset="0%" stop-color="#FB7299" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#FB7299" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FB7299" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="cyanGlow" cx="68%" cy="32%" r="36%">
+      <stop offset="0%" stop-color="#00AEEC" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#00AEEC" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Primary BiliWave pink-magenta gradient for frame & waveform -->
+    <linearGradient id="waveGrad" x1="256" y1="280" x2="768" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF92B1"/>
+      <stop offset="50%" stop-color="#FB7299"/>
+      <stop offset="100%" stop-color="#E54D7B"/>
+    </linearGradient>
+
+    <!-- Secondary cyan accent gradient -->
+    <linearGradient id="cyanAccent" x1="560" y1="220" x2="760" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#33C4F3"/>
+      <stop offset="100%" stop-color="#0095D9"/>
+    </linearGradient>
+
+    <!-- Frame surface gradient -->
+    <linearGradient id="frameFill" x1="512" y1="286" x2="512" y2="774" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1E28" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#111117" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow for center emblem -->
+    <filter id="emblemShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- App Icon Squircle Base -->
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#bgGrad)"/>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#pinkGlow)"/>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#cyanGlow)"/>
+  <rect x="36" y="36" width="952" height="952" rx="220" stroke="url(#rimGrad)" stroke-width="4"/>
+
+  <!-- Subtle acoustic vinyl / studio rings -->
+  <circle cx="512" cy="532" r="356" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="2"/>
+  <circle cx="512" cy="532" r="296" stroke="#FB7299" stroke-opacity="0.06" stroke-width="2"/>
+
+  <!-- BiliWave Emblem Group -->
+  <g filter="url(#emblemShadow)">
+    <!-- Minimalist Bilibili-inspired Antennas -->
+    <path d="M352 214 L436 294" stroke="url(#waveGrad)" stroke-width="28" stroke-linecap="round"/>
+    <path d="M672 214 L588 294" stroke="url(#cyanAccent)" stroke-width="28" stroke-linecap="round"/>
+
+    <!-- Acoustic Chamber / Rounded Screen Frame -->
+    <rect x="212" y="294" width="600" height="476" rx="124" fill="url(#frameFill)" stroke="url(#waveGrad)" stroke-width="24"/>
+
+    <!-- Inner subtle sheen -->
+    <rect x="236" y="318" width="552" height="428" rx="102" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="3"/>
+
+    <!-- 5-Bar Pro Audio Waveform ("W" pulse silhouette) -->
+    <!-- Bar 1 (Left outer) -->
+    <rect x="312" y="472" width="44" height="120" rx="22" fill="url(#waveGrad)" fill-opacity="0.88"/>
+    <!-- Bar 2 (Left inner - tall peak) -->
+    <rect x="400" y="402" width="44" height="260" rx="22" fill="url(#waveGrad)"/>
+    <!-- Bar 3 (Center - balanced dip) -->
+    <rect x="490" y="452" width="44" height="160" rx="22" fill="#FFFFFF" fill-opacity="0.92"/>
+    <!-- Bar 4 (Right inner - tall peak) -->
+    <rect x="580" y="402" width="44" height="260" rx="22" fill="url(#waveGrad)"/>
+    <!-- Bar 5 (Right outer - cyan harmonic accent) -->
+    <rect x="668" y="472" width="44" height="120" rx="22" fill="url(#cyanAccent)"/>
+  </g>
+</svg>
