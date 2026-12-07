@@ -51,7 +51,7 @@ class BiliWaveAppState(
         apiClient: BiliApiClient? = null,
         audioPlayer: AudioPlayer = createPlatformAudioPlayer(),
         database: BiliWaveDatabase = buildBiliWaveDatabase(),
-        ketchDownloader: KetchAudioDownloader = KetchAudioDownloader(),
+        ketchDownloader: KetchAudioDownloader? = null,
         lrcLibClient: LrcLibClient? = null,
         sponsorBlockClient: BiliSponsorBlockClient? = null,
     ) : this(
@@ -62,7 +62,7 @@ class BiliWaveAppState(
                 apiClient = apiClient ?: KtorBiliApiClient(httpClient = sharedClient),
                 audioPlayer = audioPlayer,
                 database = database,
-                ketchDownloader = ketchDownloader,
+                ketchDownloader = ketchDownloader ?: KetchAudioDownloader(httpClient = sharedClient),
                 lrcLibClient = lrcLibClient ?: LrcLibClient(httpClient = sharedClient),
                 sponsorBlockClient = sponsorBlockClient ?: BiliSponsorBlockClient(httpClient = sharedClient),
             )
@@ -134,10 +134,28 @@ class BiliWaveAppState(
     var isLyricsViewVisible by mutableStateOf(false)
     var isDesktopSidePanelVisible by mutableStateOf(false)
 
+    val canNavigateBack: Boolean
+        get() = isFullPlayerVisible || discoveryStore.hasSubPage
+
+    fun handleBackPress(): Boolean {
+        if (isFullPlayerVisible) {
+            when {
+                isQueuePanelVisible -> isQueuePanelVisible = false
+                isLyricsViewVisible -> isLyricsViewVisible = false
+                else -> isFullPlayerVisible = false
+            }
+            return true
+        }
+        if (discoveryStore.hasSubPage) {
+            discoveryStore.navigateBackSubPage()
+            return true
+        }
+        return false
+    }
+
     fun selectDestination(dest: TopLevelDestination) {
         selectedDestination = dest
-        discoveryStore.activeDetailBvid = null
-        discoveryStore.activeUploaderMid = null
+        discoveryStore.clearSubPageStack()
     }
 
     // -------------------------------------------------------------------------
@@ -154,7 +172,10 @@ class BiliWaveAppState(
         get() = discoveryStore.onlyMusicZone
         set(value) { discoveryStore.onlyMusicZone = value }
     val isSearching: Boolean get() = discoveryStore.isSearching
+    val isLoadingMoreSearch: Boolean get() = discoveryStore.isLoadingMoreSearch
+    val hasMoreSearchResults: Boolean get() = discoveryStore.hasMoreSearchResults
     val searchResults: List<BiliSearchVideoItem> get() = discoveryStore.searchResults
+    val searchHistory: List<String> get() = discoveryStore.searchHistory
     val searchError: String? get() = discoveryStore.searchError
 
     val activeDetailBvid: String? get() = discoveryStore.activeDetailBvid
@@ -176,6 +197,9 @@ class BiliWaveAppState(
 
     fun loadDiscoverFeed() = discoveryStore.loadDiscoverFeed()
     fun submitSearch() = discoveryStore.submitSearch()
+    fun loadMoreSearchResults() = discoveryStore.loadMoreSearchResults()
+    fun deleteSearchHistory(keyword: String) = discoveryStore.deleteSearchHistory(keyword)
+    fun clearSearchHistory() = discoveryStore.clearSearchHistory()
     fun openCollectionDetail(bvid: String) = discoveryStore.openCollectionDetail(bvid)
     fun closeCollectionDetail() = discoveryStore.closeCollectionDetail()
     fun openUploaderSpace(mid: Long, name: String) = discoveryStore.openUploaderSpace(mid, name)
@@ -186,6 +210,8 @@ class BiliWaveAppState(
     // 播放控制、队列、字幕与定时委托
     // -------------------------------------------------------------------------
     val playbackState: StateFlow<PlaybackState> get() = playbackController.playbackState
+    val uiPlaybackState: StateFlow<PlaybackState> get() = playbackController.uiPlaybackState
+    val positionMs: StateFlow<Long> get() = playbackController.positionMs
     val queue: List<BiliAudioTrack> get() = playbackController.queue
     val currentQueueIndex: Int get() = playbackController.currentQueueIndex
     val shuffleEnabled: Boolean get() = playbackController.shuffleEnabled

@@ -22,4 +22,5 @@ enum class SleepTimerOption(val label: String, val durationMs: Long?) {
     MINUTES_15("15 分钟", 15 * 60 * 1000L),
     MINUTES_30("30 分钟", 30 * 60 * 1000L),
     MINUTES_60("60 分钟", 60 * 60 * 1000L),
+    CUSTOM("自定义", null),
 }

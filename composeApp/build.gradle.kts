@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(compose.preview)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.zxing.core)
         }
         commonMain.dependencies {
@@ -77,7 +78,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "BiliWave"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
 
             macOS {
                 iconFile.set(project.file("icons/biliwave.icns"))

@@ -19,8 +19,13 @@ import com.biliwave.core.network.download.KetchAudioDownloader
 import com.biliwave.core.network.platform.currentEpochSeconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * 曲库、收藏夹、离线下载与最近播放的状态管理。
@@ -195,8 +200,18 @@ class LibraryStore(
                     createdAtMs = now,
                 )
             )
+            val semaphore = Semaphore(4)
+            val resolvedCids = coroutineScope {
+                items.map { item ->
+                    async {
+                        semaphore.withPermit {
+                            apiClient.getVideoCollection(item.bvid).getOrNull()?.parts?.firstOrNull()?.cid
+                        }
+                    }
+                }.awaitAll()
+            }
             items.forEachIndexed { idx, item ->
-                val cid = apiClient.getVideoCollection(item.bvid).getOrNull()?.parts?.firstOrNull()?.cid
+                val cid = resolvedCids[idx]
                 if (cid != null && cid > 0L) {
                     dao.upsertPlaylistTrack(
                         PlaylistTrackEntity(

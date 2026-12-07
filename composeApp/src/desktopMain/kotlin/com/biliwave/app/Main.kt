@@ -52,7 +52,10 @@ fun main() {
             Item("上一首") { appState.playPrevious() }
             Item("下一首") { appState.playNext() }
             Separator()
-            Item("退出 BiliWave") { exitApplication() }
+            Item("退出 BiliWave") {
+                appState.dispose()
+                exitApplication()
+            }
         },
     )
 
@@ -86,9 +89,8 @@ fun main() {
                         appState.seekBy(10_000L)
                         true
                     }
-                    event.key == Key.Escape && appState.isFullPlayerVisible -> {
-                        appState.isFullPlayerVisible = false
-                        true
+                    event.key == Key.Escape && appState.canNavigateBack -> {
+                        appState.handleBackPress()
                     }
                     else -> false
                 }

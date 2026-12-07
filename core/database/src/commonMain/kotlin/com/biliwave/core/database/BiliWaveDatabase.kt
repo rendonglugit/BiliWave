@@ -11,7 +11,10 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -123,6 +126,12 @@ data class SavedQueueTrackEntity(
     val durationMs: Long,
 )
 
+@Entity(tableName = "search_history")
+data class SearchHistoryEntity(
+    @PrimaryKey val keyword: String,
+    val searchedAtMs: Long,
+)
+
 @Dao
 interface BiliWaveDao {
     @Query("SELECT * FROM bili_session WHERE id = 1 LIMIT 1")
@@ -207,6 +216,18 @@ interface BiliWaveDao {
             insertSavedQueue(items)
         }
     }
+
+    @Query("SELECT * FROM search_history ORDER BY searchedAtMs DESC LIMIT 20")
+    fun observeSearchHistory(): Flow<List<SearchHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSearchHistory(item: SearchHistoryEntity)
+
+    @Query("DELETE FROM search_history WHERE keyword = :keyword")
+    suspend fun deleteSearchHistory(keyword: String)
+
+    @Query("DELETE FROM search_history")
+    suspend fun clearSearchHistory()
 }
 
 @Database(
@@ -219,8 +240,9 @@ interface BiliWaveDao {
         RecentPlayEntity::class,
         AppSettingsEntity::class,
         SavedQueueTrackEntity::class,
+        SearchHistoryEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @ConstructedBy(BiliWaveDatabaseConstructor::class)
@@ -235,8 +257,17 @@ expect object BiliWaveDatabaseConstructor : RoomDatabaseConstructor<BiliWaveData
 
 expect fun createDatabaseBuilder(): RoomDatabase.Builder<BiliWaveDatabase>
 
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `search_history` (`keyword` TEXT NOT NULL, `searchedAtMs` INTEGER NOT NULL, PRIMARY KEY(`keyword`))"
+        )
+    }
+}
+
 fun buildBiliWaveDatabase(): BiliWaveDatabase {
     return createDatabaseBuilder()
+        .addMigrations(MIGRATION_6_7)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

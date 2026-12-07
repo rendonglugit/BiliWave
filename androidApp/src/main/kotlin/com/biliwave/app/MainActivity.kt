@@ -25,8 +25,9 @@ class MainActivity : ComponentActivity() {
         ) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
+        val appState = (application as BiliWaveApplication).appState
         setContent {
-            App()
+            App(externalState = appState)
         }
     }
 }

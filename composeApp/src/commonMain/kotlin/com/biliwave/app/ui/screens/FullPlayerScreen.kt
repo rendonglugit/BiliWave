@@ -18,14 +18,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Shuffle
@@ -49,10 +54,13 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -151,7 +159,6 @@ fun FullPlayerScreen(
             state.isLyricsViewVisible -> {
                 TimedTextPanel(
                     state = state,
-                    positionMs = playback.positionMs,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
@@ -186,45 +193,80 @@ fun FullPlayerScreen(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = track?.let { "${it.uploaderName} · ${it.title}" } ?: "去搜索一首歌曲或播客吧",
-            color = BiliWaveColors.TextSecondary,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = track?.let { "${it.uploaderName} · ${it.title}" } ?: "去搜索一首歌曲或播客吧",
+                color = if (track != null && track.uploaderMid > 0L) BiliWaveColors.AccentPrimary else BiliWaveColors.TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (track != null && track.uploaderMid > 0L) {
+                    Modifier.clickable {
+                        onClose()
+                        state.openUploaderSpace(track.uploaderMid, track.uploaderName)
+                    }
+                } else {
+                    Modifier
+                },
+            )
+        }
+
+        if (track != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            val isDownloaded = state.offlineTracks.any { it.bvid == track.bvid && it.cid == track.cid }
+            val isDownloading = state.downloadingCids.contains(track.cid)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = {
+                    onClose()
+                    state.openCollectionDetail(track.bvid)
+                }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Album,
+                        contentDescription = "查看原视频/分P详情",
+                        tint = BiliWaveColors.TextSecondary,
+                    )
+                }
+                IconButton(onClick = { state.playlistPickerTracks = listOf(track) }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                        contentDescription = "加入本地歌单",
+                        tint = BiliWaveColors.TextSecondary,
+                    )
+                }
+                IconButton(
+                    onClick = { if (!isDownloaded && !isDownloading) state.downloadTracksOffline(listOf(track)) },
+                ) {
+                    if (isDownloading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = BiliWaveColors.AccentPrimary,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isDownloaded) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
+                            contentDescription = if (isDownloaded) "已离线缓存" else "离线缓存",
+                            tint = if (isDownloaded) BiliWaveColors.AccentPrimary else BiliWaveColors.TextSecondary,
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        val duration = playback.durationMs.coerceAtLeast(1L)
-        Slider(
-            value = playback.positionMs.coerceIn(0L, duration).toFloat(),
-            onValueChange = { state.seekTo(it.toLong()) },
-            valueRange = 0f..duration.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = BiliWaveColors.AccentPrimary,
-                activeTrackColor = BiliWaveColors.AccentPrimary,
-                inactiveTrackColor = BiliWaveColors.DividerSubtle,
-            ),
-            modifier = Modifier.fillMaxWidth(),
+        FullPlayerProgressSection(
+            positionFlow = state.positionMs,
+            durationMs = playback.durationMs,
+            onSeekTo = { state.seekTo(it) },
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = formatDurationMs(playback.positionMs),
-                color = BiliWaveColors.TextSecondary,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-            )
-            Text(
-                text = formatDurationMs(playback.durationMs),
-                color = BiliWaveColors.TextSecondary,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-            )
-        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -402,16 +444,71 @@ fun QueuePanel(
 }
 
 @Composable
+private fun FullPlayerProgressSection(
+    positionFlow: StateFlow<Long>,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+) {
+    val positionMs by positionFlow.collectAsState()
+    val duration = durationMs.coerceAtLeast(1L)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragPositionMs by remember { mutableStateOf(0L) }
+    val displayPos = if (isDragging) dragPositionMs else positionMs.coerceIn(0L, duration)
+
+    Slider(
+        value = displayPos.toFloat(),
+        onValueChange = {
+            isDragging = true
+            dragPositionMs = it.toLong().coerceIn(0L, duration)
+        },
+        onValueChangeFinished = {
+            onSeekTo(dragPositionMs)
+            isDragging = false
+        },
+        valueRange = 0f..duration.toFloat(),
+        colors = SliderDefaults.colors(
+            thumbColor = BiliWaveColors.AccentPrimary,
+            activeTrackColor = BiliWaveColors.AccentPrimary,
+            inactiveTrackColor = BiliWaveColors.DividerSubtle,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = formatDurationMs(displayPos),
+            color = BiliWaveColors.TextSecondary,
+            fontSize = 12.sp,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+        Text(
+            text = formatDurationMs(durationMs),
+            color = BiliWaveColors.TextSecondary,
+            fontSize = 12.sp,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+@Composable
 fun TimedTextPanel(
     state: BiliWaveAppState,
-    positionMs: Long,
     modifier: Modifier = Modifier,
 ) {
+    val positionMs by state.positionMs.collectAsState()
     val lines = when (state.activeTextSource) {
         TimedTextSourceType.CC_SUBTITLE -> state.ccSubtitleLines
         TimedTextSourceType.LRC_LYRIC -> state.lrcLyricLines
     }
     val activeIndex = lines.indexOfLast { it.startMs <= positionMs }
+    val listState = rememberLazyListState()
+    LaunchedEffect(activeIndex, state.activeTextSource, lines.size) {
+        if (activeIndex in lines.indices) {
+            listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+        }
+    }
 
     Column(modifier = modifier) {
         Row(
@@ -454,7 +551,7 @@ fun TimedTextPanel(
                         text = if (state.activeTextSource == TimedTextSourceType.CC_SUBTITLE) {
                             state.timedTextNotice ?: "暂无 CC 字幕"
                         } else {
-                            "LRC 歌词源将在后续歌单/匹配模块接入"
+                            "未匹配到同步歌词"
                         },
                         color = BiliWaveColors.TextSecondary,
                         fontSize = 13.sp,
@@ -463,6 +560,7 @@ fun TimedTextPanel(
             }
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -531,7 +629,7 @@ private fun SleepTimerDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SleepTimerOption.entries.forEach { option ->
+                SleepTimerOption.entries.filter { it != SleepTimerOption.CUSTOM }.forEach { option ->
                     val selected = option == currentOption
                     Row(
                         modifier = Modifier

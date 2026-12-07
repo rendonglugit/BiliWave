@@ -40,10 +40,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,6 +116,7 @@ fun AdaptiveShell(
                 HorizontalDivider(color = BiliWaveColors.DividerSubtle, thickness = 1.dp)
                 DesktopBottomPlayerBar(
                     playback = playback,
+                    positionFlow = appState.positionMs,
                     fallbackTrack = appState.queue.getOrNull(appState.currentQueueIndex),
                     streamNotice = appState.activeStreamNotice,
                     shuffleEnabled = appState.shuffleEnabled,
@@ -188,7 +191,7 @@ private fun DesktopSidePanel(
         if (tab == 0) {
             QueuePanel(state = state, playback = playback, modifier = Modifier.fillMaxSize())
         } else {
-            TimedTextPanel(state = state, positionMs = playback.positionMs, modifier = Modifier.fillMaxSize())
+            TimedTextPanel(state = state, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -255,6 +258,7 @@ private fun MobileMiniPlayer(
 @Composable
 private fun DesktopBottomPlayerBar(
     playback: PlaybackState,
+    positionFlow: StateFlow<Long>,
     fallbackTrack: com.biliwave.core.model.BiliAudioTrack?,
     streamNotice: String?,
     shuffleEnabled: Boolean,
@@ -269,7 +273,6 @@ private fun DesktopBottomPlayerBar(
     onOpenFullPlayer: () -> Unit,
 ) {
     val track = playback.currentTrack ?: fallbackTrack
-    val duration = playback.durationMs.coerceAtLeast(1L)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -342,16 +345,10 @@ private fun DesktopBottomPlayerBar(
                     Icon(Icons.Rounded.SkipNext, contentDescription = "下一首", tint = BiliWaveColors.TextPrimary)
                 }
             }
-            Slider(
-                value = playback.positionMs.coerceIn(0L, duration).toFloat(),
-                onValueChange = { onSeekTo(it.toLong()) },
-                valueRange = 0f..duration.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = BiliWaveColors.AccentPrimary,
-                    activeTrackColor = BiliWaveColors.AccentPrimary,
-                    inactiveTrackColor = BiliWaveColors.DividerSubtle,
-                ),
-                modifier = Modifier.fillMaxWidth().height(18.dp),
+            DesktopSeekSlider(
+                positionFlow = positionFlow,
+                durationMs = playback.durationMs,
+                onSeekTo = onSeekTo,
             )
         }
 
@@ -360,13 +357,11 @@ private fun DesktopBottomPlayerBar(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${formatDurationMs(playback.positionMs)} / ${formatDurationMs(playback.durationMs)} · ${playback.playbackSpeed}x${streamNotice?.let { " · $it" } ?: ""}",
-                color = BiliWaveColors.TextSecondary,
-                fontSize = 11.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            DesktopPositionDurationText(
+                positionFlow = positionFlow,
+                durationMs = playback.durationMs,
+                playbackSpeed = playback.playbackSpeed,
+                streamNotice = streamNotice,
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -399,4 +394,56 @@ private fun DesktopBottomPlayerBar(
             }
         }
     }
+}
+
+@Composable
+private fun DesktopSeekSlider(
+    positionFlow: StateFlow<Long>,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+) {
+    val positionMs by positionFlow.collectAsState()
+    val duration = durationMs.coerceAtLeast(1L)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragPositionMs by remember { mutableStateOf(0L) }
+    val displayPos = if (isDragging) dragPositionMs else positionMs.coerceIn(0L, duration)
+
+    Slider(
+        value = displayPos.toFloat(),
+        onValueChange = {
+            isDragging = true
+            dragPositionMs = it.toLong().coerceIn(0L, duration)
+        },
+        onValueChangeFinished = {
+            onSeekTo(dragPositionMs)
+            isDragging = false
+        },
+        valueRange = 0f..duration.toFloat(),
+        colors = SliderDefaults.colors(
+            thumbColor = BiliWaveColors.AccentPrimary,
+            activeTrackColor = BiliWaveColors.AccentPrimary,
+            inactiveTrackColor = BiliWaveColors.DividerSubtle,
+        ),
+        modifier = Modifier.fillMaxWidth().height(18.dp),
+    )
+}
+
+@Composable
+private fun DesktopPositionDurationText(
+    positionFlow: StateFlow<Long>,
+    durationMs: Long,
+    playbackSpeed: Float,
+    streamNotice: String?,
+    modifier: Modifier = Modifier,
+) {
+    val positionMs by positionFlow.collectAsState()
+    Text(
+        text = "${formatDurationMs(positionMs)} / ${formatDurationMs(durationMs)} · ${playbackSpeed}x${streamNotice?.let { " · $it" } ?: ""}",
+        color = BiliWaveColors.TextSecondary,
+        fontSize = 11.sp,
+        style = TextStyle(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +35,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,7 @@ import com.biliwave.app.state.formatPlayCount
 import com.biliwave.app.theme.BiliWaveColors
 import com.biliwave.core.model.BiliSearchVideoItem
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(state: BiliWaveAppState) {
     Column(
@@ -165,11 +170,60 @@ fun SearchScreen(state: BiliWaveAppState) {
                 }
             }
             state.searchResults.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "搜一首歌、播客或粘贴 BV 号开始纯音频播放",
-                        color = BiliWaveColors.TextSecondary,
-                    )
+                if (state.searchHistory.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "最近搜索",
+                                color = BiliWaveColors.TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            TextButton(onClick = { state.clearSearchHistory() }) {
+                                Text("清空", color = BiliWaveColors.TextSecondary, fontSize = 12.sp)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            state.searchHistory.forEach { keyword ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = {
+                                        state.searchQuery = keyword
+                                        state.submitSearch()
+                                    },
+                                    label = { Text(keyword, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "删除历史",
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clickable { state.deleteSearchHistory(keyword) },
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = BiliWaveColors.SurfaceElevated,
+                                        labelColor = BiliWaveColors.TextPrimary,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "搜一首歌、播客或粘贴 BV 号开始纯音频播放",
+                            color = BiliWaveColors.TextSecondary,
+                        )
+                    }
                 }
             }
             else -> {
@@ -182,6 +236,31 @@ fun SearchScreen(state: BiliWaveAppState) {
                             item = item,
                             onClick = { state.openCollectionDetail(item.bvid) },
                         )
+                    }
+                    if (state.hasMoreSearchResults || state.isLoadingMoreSearch) {
+                        item(key = "search_load_more") {
+                            LaunchedEffect(state.searchResults.size) {
+                                state.loadMoreSearchResults()
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (state.isLoadingMoreSearch) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        strokeWidth = 2.dp,
+                                        color = BiliWaveColors.AccentPrimary,
+                                    )
+                                } else {
+                                    TextButton(onClick = { state.loadMoreSearchResults() }) {
+                                        Text("加载更多", color = BiliWaveColors.AccentPrimary)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -27,7 +27,11 @@ import com.biliwave.core.player.AudioPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
@@ -46,6 +50,13 @@ class PlaybackController(
     private val getUserSession: () -> BiliUserSession?,
 ) {
     val playbackState: StateFlow<PlaybackState> = audioPlayer.state
+    val positionMs: StateFlow<Long> = audioPlayer.state
+        .map { it.positionMs }
+        .stateIn(scope, SharingStarted.Eagerly, audioPlayer.state.value.positionMs)
+    val uiPlaybackState: StateFlow<PlaybackState> = audioPlayer.state
+        .map { it.copy(positionMs = 0L) }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, audioPlayer.state.value.copy(positionMs = 0L))
 
     var queue by mutableStateOf<List<BiliAudioTrack>>(emptyList())
     var currentQueueIndex by mutableStateOf(-1)
@@ -561,7 +572,7 @@ class PlaybackController(
         if (minutes <= 0) return
         sleepTimerJob?.cancel()
         sleepTimerJob = null
-        sleepTimerOption = SleepTimerOption.MINUTES_15
+        sleepTimerOption = SleepTimerOption.CUSTOM
         startSleepCountdownMs(minutes * 60_000L)
         isSleepTimerDialogVisible = false
     }

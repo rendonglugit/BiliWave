@@ -262,39 +262,6 @@ fun MediaDetailScreen(
             }
         }
     }
-
-    state.playlistPickerTracks?.let { tracksToAdd ->
-        AlertDialog(
-            onDismissRequest = { state.playlistPickerTracks = null },
-            containerColor = BiliWaveColors.SurfaceElevated,
-            title = { Text("添加到本地歌单", color = BiliWaveColors.TextPrimary) },
-            text = {
-                if (state.localPlaylists.isEmpty()) {
-                    Text("暂无本地歌单，请先在「曲库」页面新建", color = BiliWaveColors.TextSecondary)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.localPlaylists.forEach { playlist ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(BiliWaveColors.SurfaceHover)
-                                    .clickable { state.addTracksToPlaylist(playlist.id, tracksToAdd) }
-                                    .padding(12.dp),
-                            ) {
-                                Text(playlist.name, color = BiliWaveColors.TextPrimary, fontSize = 14.sp)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { state.playlistPickerTracks = null }) {
-                    Text("关闭", color = BiliWaveColors.TextSecondary)
-                }
-            },
-        )
-    }
 }
 
 @Composable
